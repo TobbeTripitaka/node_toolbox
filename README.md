@@ -1,25 +1,46 @@
 # node_toolbox
-Tools to work with SmartSolo node type geophones. Especially in Antarctic settings where logistical limitations constrain the deployment.
+
+node_toolbox is a Python toolbox for working with SmartSolo seismic nodes. It provides code for harvesting data from the nodes; selecting, reading, analysing, and locating the measurements; checking sensor health; and converting the data to community-standard formats, without the need for SoloLite. It was developed with remote field conditions in mind; it is built for flexibility where cold, remote sites and limited logistics constrain how nodes can be deployed and serviced.
 
 ---
 
-`node_toolbox` reads what SmartSolo nodes write: the state-of-health log, the raw
-DLD data, the acquisition script and the boot-time sensor test. With it you can:
+## What it does
 
-- copy the nodes off over USB into a dated backup, with QC (bash, no Python
-  needed; see [Harvest](#harvest-copying-nodes-over-usb));
-- find where and when each node recorded;
-- select nodes by area and time;
-- cut and convert the data to MiniSEED, SEG-Y or an SDS archive with StationXML;
-- check sensor health and orientation.
+A SmartSolo node writes several kinds of files: a state-of-health log, the raw seismic data in `.DLD` files, the acquisition script and the results of a sensor test run every time the node starts. `node_toolbox` reads all of them.
+With it you can:
 
-No SoloLite export is needed.
+- **Harvest the nodes.** Connect the nodes to a laptop with their USB cables
+  and copy everything on them into a dated backup folder. The copy is then
+  quality-controlled (QC): every copied file is checked against the original on the node, and each node
+  gets a status of OK, FAIL or SKIP. This step is a bash script and needs no
+  Python (see [Harvest](#harvest-copying-nodes-over-usb)).
+- **Find where and when each node recorded,** from the GPS positions and times
+  in the logs.
+- **Select nodes by area and time,** for example all nodes within 2 km of a
+  point during one week.
+- **Cut and convert the data** to MiniSEED, SEG-Y or an SDS archive, with
+  StationXML station metadata.
+- **Check sensor health and orientation,** from the boot-time sensor tests, the
+  electronic compass and the tilt sensor.
 
-**New to SmartSolo data?** Read [SmartSolo basics](docs/SMARTSOLO_BASICS.md)
-first. It covers the files on a node, what the log records are and why there
-are so many kinds, the boot self-test in `[DeviceInfo]`, and the timing,
-polarity, gain and firmware details that matter.
-The [user guide](docs/USER_GUIDE.md) explains every module in detail.
+## Documentation
+
+The guides in [`docs/`](docs/) explain the nodes and the toolbox in more depth:
+
+| Guide | What it covers |
+|---|---|
+| [SmartSolo basics](docs/SMARTSOLO_BASICS.md) | Start here if you are new to SmartSolo data: the files on a node, the log records and why there are so many kinds, the boot self-test in `[DeviceInfo]`, and the timing, polarity, gain and firmware details that matter |
+| [User guide](docs/USER_GUIDE.md) | How to use every module, with code examples |
+| [DLD format](docs/DLD_FORMAT.md) | The byte-level layout of the raw `.DLD` data files |
+| [Clean-room statement](docs/CLEAN_ROOM.md) | How the DLD reader was written without vendor software |
+| [Findings](docs/FINDINGS.md) | Everything learned from the DLD files while building the toolbox |
+| [Harvest README](harvest/README.md) | The harvest script: folder layout, options, troubleshooting and exit codes |
+
+## node_toolbox software modules
+
+The Python code is in the [`lib/`](lib/) folder, one module per task. Each module
+can be used on its own; the [user guide](docs/USER_GUIDE.md) describes them in
+detail.
 
 | Module | What it does |
 |---|---|
@@ -66,11 +87,7 @@ A whole harvest to an SDS archive: `python lib/smartsolo_batch.py settings.yaml 
 
 ## Harvest: copying nodes over USB
 
-[`harvest/smartsolo_copy.sh`](harvest/smartsolo_copy.sh) copies the data from
-SmartSolo nodes connected over USB into a backup folder and prints a QC
-summary. It is plain bash, runs on macOS (including the default bash 3.2) and
-Linux, and needs neither Python nor `sudo`. The rest of the toolbox reads
-its output directly.
+[`harvest/smartsolo_copy.sh`](harvest/smartsolo_copy.sh) copies the data from SmartSolo nodes connected over USB into a backup folder and prints a QC summary. It is plain bash, runs on macOS (including the default bash 3.2) and Linux, and needs neither Python nor `sudo`. The rest of the toolbox reads its output directly.
 
 ```bash
 cd harvest
@@ -157,8 +174,7 @@ paper/               figures for the software report
 
 ## Independence and trademarks
 
-The DLD reader was written from scratch from a byte-level description
-([docs/DLD_FORMAT.md](docs/DLD_FORMAT.md)). That description was worked out
+The DLD reader was written from scratch from a byte-level description ([docs/DLD_FORMAT.md](docs/DLD_FORMAT.md)). That description was worked out
 only from our own data files and public information, without decompiling
 or disassembling any vendor software ([docs/CLEAN_ROOM.md](docs/CLEAN_ROOM.md)).
 It only reads `.DLD` files and never modifies them. SmartSolo, SoloLite and
