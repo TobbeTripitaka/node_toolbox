@@ -2,8 +2,8 @@
 
 ---
 
-Notes from IGU-16HR 3C files written by firmware V1.0.5.6kp, V1.0.8.1be and
-V1.1.2.0be at 250, 500 and 1000 samples/s. See also [FINDINGS.md](FINDINGS.md).
+Notes from IGU-16HR 3C files written by firmware V1.0.5.6kp, V1.0.8.1be, and
+V1.1.2.0be at 250, 500, and 1000 samples/s. See also [FINDINGS.md](FINDINGS.md).
 
 This description was worked out only by inspecting data files recorded by our
 own nodes and comparing them with the nodes' log files and with public
@@ -64,7 +64,7 @@ block boundaries).
 | 0x198 | float64 | −71.5494405 | latitude at file close |
 | 0x1A0–0x1FF | | zeros | |
 
-Header bytes are identical in the X, Y and Z files of one recording.
+Header bytes are identical in the X, Y, and Z files of one recording.
 
 ## Time tag (72 bytes, after every 1000 samples)
 
@@ -90,22 +90,38 @@ Header bytes are identical in the X, Y and Z files of one recording.
   TOW rollover is not a gap.
 - Files cut short (power-off) can end with up to one block of samples after
   the last tag; they are read with the timing of the last tag.
-- **UTC of a tag** (default, `time_source="tow"`): GPS week (from the text
-  date) + TOW − (GPS−UTC, 18 s since 2017). This is continuous.
-  The text time (`time_source="label"`) is 1 s late until the receiver knows
-  the leap seconds, then jumps back 2 s mid-file and is 1 s early – this
-  creates false 2-s offsets between nodes (shown by cross-correlation in
-  `notebooks/tutorials/dld_demo.ipynb`).
-- **Absolute offset**: an earlier version subtracted 1 s so that TOW agreed
-  with the labels once the leap seconds are known; a comparison with co-located
-  permanent stations (S1.AUANU, M8.AUANU) showed the data 1 s early with it,
-  so the offset is now 0 (`smartsolo_dld.DEFAULTS["tow_offset_s"]`, kept as
-  a setting for tests with other firmware).
 - **Block convention (unverified)**: `tag_marks="block_start"` (default)
   takes tag *k* as the time of the first sample of block *k* (the block
   before the tag). `"block_end"` shifts all samples one block earlier.
   Settle with a SoloLite export of the same file
   (`smartsolo_dld.compare_with_export`).
+
+### Which time to use
+
+Each tag carries a text time and a binary time of week (TOW). The text time is
+1 s late while the header leap-second field is 0 and 1 s early once it is 18,
+so files spanning the moment the receiver learns the leap seconds jump back
+2 s. The TOW is continuous, so the reader defaults to `time_source="tow"` and
+computes
+
+$$
+t_\mathrm{UTC} = t_0 + 604800\,W + \frac{\mathrm{TOW}}{1000} + \delta - \Delta t_\mathrm{LS},
+$$
+
+where $t_0$ is the GPS epoch (1980-01-06), $W$ is the GPS week, TOW is in ms,
+$\Delta t_\mathrm{LS}$ is the leap-second offset (18 s since 2017; configurable,
+with mismatch warnings), and $\delta$ (`smartsolo_dld.DEFAULTS["tow_offset_s"]`)
+defaults to 0. An earlier version used $\delta = -1\text{ s}$ to match the text
+labels once leap seconds are known, but comparison with co-located permanent
+stations (S1.AUANU, M8.AUANU) showed node data 1 s early with that choice.
+
+Reading $W$ per tag keeps times continuous across weekly rollovers.
+`time_source="label"` selects the text time instead, and `read_dld_tags`
+reports the difference for every tag. In `data/timing_example/` (also shown in
+`notebooks/tutorials/dld_demo.ipynb`), two nodes 21 m apart have label jumps an
+hour apart; under label times, `scan_dld` splits one file into overlapping
+segments and the cross-correlation lag shifts from 2 s to 0, whereas under TOW
+times the lag stays zero throughout.
 
 ## Sample values
 
