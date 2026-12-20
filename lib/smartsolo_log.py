@@ -340,6 +340,7 @@ def read_logs(paths, sort: bool = True, **kwargs) -> pd.DataFrame:
         raise FileNotFoundError(f"No log files found for {paths!r}")
     frames = [read_log(f, sort=False, **kwargs) for f in files]
     df = pd.concat(frames, sort=False)
+    df = df[~df.reset_index().duplicated(["time", "serial", "record_type", "record_no", "line_no"]).to_numpy()]
     if sort:
         df = df.sort_index(kind="stable")
     df.attrs = {}
