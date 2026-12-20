@@ -76,8 +76,22 @@ def faint_grid(ax, axis="both"):
     ax.set_axisbelow(True)
 
 
-def label(ax, s, x=-0.12, y=1.04):
-    ax.text(x, y, s, transform=ax.transAxes, fontsize=9, fontweight="bold", va="bottom", ha="right", color=INK)
+def label(ax, s, dx=-0.42, dy=0.06):
+    """Panel letter at the top left of ``ax``, offset ``dx``, ``dy`` inches, so
+    letters sit at the same distance from every panel."""
+    from matplotlib.transforms import ScaledTranslation
+    tr = ax.transAxes + ScaledTranslation(dx, dy, ax.figure.dpi_scale_trans)
+    ax.text(0, 1, s, transform=tr, fontsize=9, fontweight="bold", va="bottom", ha="left", color=INK)
+
+
+def date_axis(ax, days=(25, 29, 1, 4, 8)):
+    """Day ticks (minor every day) labelled like '25 Dec', '1 Jan'; no offset text."""
+    import matplotlib.dates as mdates
+    import matplotlib.ticker as mticker
+    ax.xaxis.set_major_locator(mdates.DayLocator(bymonthday=sorted(days)))
+    ax.xaxis.set_minor_locator(mdates.DayLocator())
+    ax.xaxis.set_major_formatter(mticker.FuncFormatter(
+        lambda v, _: (lambda d: f"{d.day} {d:%b}")(mdates.num2date(v))))
 
 
 def row_axes(fig, widths_in, height_in, left_in=0.55, gaps_in=0.6, bottom_in=0.45):
