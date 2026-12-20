@@ -148,7 +148,7 @@ def sds_path(root, seed_id: str, day) -> Path:
     net, sta, loc, cha = seed_id.split(".")
     d = pd.Timestamp(day)
     return (Path(root) / f"{d.year}" / net / sta / f"{cha}.D"
-            / f"{net}.{sta}.{loc}.{cha}.D.{d.year}.{d.dayofyear:03d}")
+            / f"{net}.{sta}.{loc}.{cha}.D.{d.year}.{d.day_of_year:03d}")
 
 
 def write_sds(st, root, encoding="STEIM2", reclen=4096, clear=None) -> list[dict]:
