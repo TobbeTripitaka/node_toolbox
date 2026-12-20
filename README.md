@@ -34,7 +34,7 @@ The guides in [`docs/`](docs/) explain the nodes and the toolbox in more depth:
 | [DLD format](docs/DLD_FORMAT.md) | The byte-level layout of the raw `.DLD` data files |
 | [Clean-room statement](docs/CLEAN_ROOM.md) | How the DLD reader was written without vendor software |
 | [Findings](docs/FINDINGS.md) | Everything learned from the DLD files while building the toolbox |
-| [Harvest README](harvest/README.md) | The harvest script: folder layout, options, troubleshooting and exit codes |
+| [Harvest README](harvest/README.md) | The harvest script and the bench tool (check, archive, wipe, program): folder layout, options, troubleshooting and exit codes |
 
 ## node_toolbox software modules
 
@@ -127,6 +127,24 @@ cp smartsolo_copy.conf.example smartsolo_copy.conf     # once; set out_path
 See [harvest/README.md](harvest/README.md) for the folder layout, every
 option, the config file, troubleshooting for nodes that do not mount, and
 the exit codes.
+
+### Bench tasks between deployments
+
+[`harvest/smartsolo_bench.py`](harvest/smartsolo_bench.py) does the bench work
+after a harvest. It needs only Python 3.8+ (standard library), not the rest of
+the toolbox.
+
+```bash
+python3 harvest/smartsolo_bench.py check   --volumes-root                       # settings on every node (read-only)
+python3 harvest/smartsolo_bench.py archive -o /backup --all                     # verified harvests -> .tar.gz + SHA-256
+python3 harvest/smartsolo_bench.py wipe    --volumes-root -o /backup -n         # what would be deleted
+python3 harvest/smartsolo_bench.py program next_survey.xml --volumes-root -n    # check a settings file against the nodes
+```
+
+`wipe` only deletes data on a node if every file on it is in the node's latest
+verified harvest, and `program` refuses nodes of another device type and backs
+up the old settings file. Both ask before changing anything. See
+[harvest/README.md](harvest/README.md#bench-tasks-smartsolo_benchpy).
 
 ## Notebooks
 

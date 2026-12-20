@@ -309,3 +309,121 @@ run_time,drive_id,source,destination,status,note,src_files,new_files,unchanged_f
   Without `udisksctl`, Linux nodes must be mounted by the desktop or by hand.
 - **Ejecting.** Uses `diskutil eject` on macOS; `udisksctl` unmount and
   power-off, or `umount`, on Linux.
+
+## Bench tasks: smartsolo_bench.py
+
+`smartsolo_bench.py` (v0.1) does the bench work between deployments. It is a
+single Python file that needs Python 3.8 or newer and nothing else (no
+ObsPy, no pandas), so it runs on the same field laptop as `smartsolo_copy.sh`.
+`smartsolo_copy.sh` stays read-only; everything that changes a node is here.
+
+Nodes are given as paths (`/Volumes/453021191 ...`), or with
+`--volumes-root [DIR]` every folder named with a 9-digit serial is used
+(default `/Volumes` on macOS, `/media/$USER` ... on Linux). The tool does not
+mount or eject; use `smartsolo_copy.sh` or the operating system for that.
+
+| Command | Changes nodes | What it does |
+|---|---|---|
+| `check` | no | Settings summary per node and checks before a deployment |
+| `archive` | no | Packs a verified harvest into one `.tar.gz` with checksums |
+| `program` | yes | Copies a checked settings file to nodes as `sct_par.xml` |
+| `wipe` | yes | Deletes the data on nodes that are fully harvested |
+
+`program` and `wipe` print a plan and ask you to type `yes`. `-n` shows the
+plan only; `--yes` skips the question (for scripts). Without a terminal and
+without `--yes`, nothing is changed.
+
+### check
+
+```bash
+python3 smartsolo_bench.py check --volumes-root
+python3 smartsolo_bench.py check --volumes-root --against next_survey.xml --csv bench_log.csv
+```
+
+One row per node: serial, firmware, device type, script name, output format
+(DLD or MiniSEED), sample rate, gains in `sct_par.xml` and in the last
+power-up of `DigiSolo.LOG`, and start time. A node is flagged when:
+
+- the gain in `sct_par.xml` differs from the gain the log says the node
+  recorded with (the log is what applies to the data),
+- its channels have different gains,
+- the device type in the settings file and the log disagree,
+- a setting (script, sample rate, start, output format, filters, GPS mode)
+  differs from the majority of the batch, or
+- with `--against FILE`, a setting or gain differs from that file.
+
+### archive
+
+```bash
+python3 smartsolo_bench.py archive -o /Volumes/LaCie/smart_solo_backup --all
+python3 smartsolo_bench.py archive -o /Volumes/LaCie/smart_solo_backup -s 453021191 --dest /Volumes/Archive
+```
+
+Takes the latest finished harvest of each node (its `_harvest_manifest.tsv`
+says which harvest folder holds each file), and writes
+`<serial>_<harvest stamp>.tar.gz` to `<out>/_archives/` (or `--dest`). The
+archive contains every file, the manifest and `SHA256SUMS`. It is written as
+`.part`, read back and checked against the checksums, and only then renamed.
+Existing archives are never overwritten. The archives are plain `.tar.gz`
+files; `sha256sum -c SHA256SUMS` checks an unpacked copy.
+
+### program
+
+```bash
+python3 smartsolo_bench.py program next_survey.xml --volumes-root -n     # check only
+python3 smartsolo_bench.py program next_survey.xml --volumes-root --backup-dir sct_par_backups
+```
+
+The settings file is checked first. Errors stop everything:
+
+- well-formed XML with a `<script_Information>` root, no duplicate or nested
+  tags, at most 64 KB;
+- `script_file_name`, `device_type`, `ChNumber`, `Sample_Rate`, `begin_Day`
+  (YYYY/MM/DD), `begin_time` and `end_time` (HH,MM,SS) present and valid;
+- `ChNumber` matches the device type (a "3C" type has 3 channels), and every
+  channel has a type and a gain between 0 and 36 dB.
+
+Warnings (shown, but not blocking): gains that are not a multiple of 6 dB or
+differ between channels, an unusual sample rate, an unclear
+`MiniSeed_Output_Mode`, non-ASCII characters.
+
+Each node must report exactly the same `device_type` as the file (from its
+`sct_par.xml`, `SCT_INT.XML` or log); other nodes are refused. The old
+`sct_par.xml` is copied to `--backup-dir` as `<serial>_<time>_sct_par.xml`,
+the new file is written to a temporary name, renamed, and read back.
+
+### wipe
+
+```bash
+python3 smartsolo_bench.py wipe --volumes-root -o /Volumes/LaCie/smart_solo_backup -n
+python3 smartsolo_bench.py wipe --volumes-root -o /Volumes/LaCie/smart_solo_backup --checksum
+```
+
+Deletes every file on the node except `device.ini`, `sct_par.xml` and
+`sct_par_b.xml` in its top folder (change with `--keep`), then removes empty
+folders. Folders managed by the operating system are left alone.
+
+A node is only wiped if **every** file to be deleted is in the latest
+finished harvest of that node in `-o` (the `out_path` of `smartsolo_copy.sh`):
+
+- the file is listed in that harvest's `_harvest_manifest.tsv`,
+- the stored copy exists and has the same size, and
+- the file on the node still has the size and modification time recorded at
+  the harvest, or, with `--checksum`, the same content as the stored copy.
+
+Anything recorded after the last harvest, a missing copy, or an
+`.incomplete` harvest means the node is refused and listed with the reason.
+Run `smartsolo_copy.sh` again and repeat. `--out` on the node itself is
+refused. Keep a second copy of the backup disk before wiping.
+
+### Exit codes
+
+| Code | Meaning |
+|---|---|
+| 0 | All OK. |
+| 1 | Some nodes flagged, refused or skipped, or nothing confirmed. |
+| 2 | Errors: an invalid settings file, failed writes, or all nodes refused. |
+| 3 | No nodes found. |
+
+DumbSolo (<https://github.com/filefolder/DumbSolo>) offers the same bench
+tasks in a desktop GUI; the checks for settings files follow the same rules.
