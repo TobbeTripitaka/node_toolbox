@@ -1,9 +1,11 @@
 # Harvest: copying data off SmartSolo nodes
 
-`smartsolo_copy.sh` (v2.1) copies the data from SmartSolo nodes connected over
+`smartsolo_copy.sh` (v2.2) copies the data from SmartSolo nodes connected over
 USB into one backup folder and prints a quality check (QC). A node shows up as
 a USB drive named with its 9-digit serial number, for example
-`/Volumes/453021191`.
+`/Volumes/453021191`. It can also do the bench tasks between deployments:
+check the settings, archive, wipe and program the nodes (see
+[Bench tasks](#bench-tasks)).
 
 It is plain bash and runs on macOS (including the default bash 3.2) and on
 Linux. It needs no Python, and no `sudo`.
@@ -15,6 +17,7 @@ cd harvest
 cp smartsolo_copy.conf.example smartsolo_copy.conf    # once; set out_path
 ./smartsolo_copy.sh -n --expect 12                     # dry run: what is found, what is new
 ./smartsolo_copy.sh    --expect 12                     # copy
+./smartsolo_copy.sh    --expect 12 --check --no-copy   # settings of each node only
 ```
 
 Always give `--expect N` with the number of nodes you connected. If fewer
@@ -64,9 +67,10 @@ out_path/
 
 ## Safety
 
-- **The nodes are only read.** Nothing on them is changed or deleted. Nodes
-  that the script mounts itself are mounted read-only. There is no delete
-  option.
+- **The nodes are only read, unless you give `--wipe` or `--program`.**
+  Nodes that the script mounts itself are mounted read-only. `--wipe` and
+  `--program` show a plan and change nothing until you type `yes` (see
+  [Bench tasks](#bench-tasks)).
 - **Nothing in `out_path` is overwritten or deleted.** Every harvest gets a
   new folder.
 - **No half-finished harvests in the archive.** A harvest is first copied into
@@ -88,9 +92,11 @@ out_path/
     do not fit are skipped (SKIP).
   - Nodes with files that cannot be read, or with no files at all, are
     skipped too.
-- **Only nodes whose copy passed QC can be ejected.** A node with FAIL or
-  SKIP status is never ejected, whatever `--eject` says. See
-  [Ejecting](#ejecting).
+- **Only nodes whose copy passed QC can be ejected, wiped or programmed.** A
+  node with FAIL or SKIP status is left as it is, whatever the options say.
+  See [Ejecting](#ejecting).
+- **A node is wiped only if every file on it is in its latest finished
+  harvest.** See [wipe](#wipe).
 - **Bad settings stop the run** before anything happens: an unknown option, or
   a bad value in the config file (for example `eject=maybe`).
 - Keep the data on the nodes until the QC says OK and the backup disk has been
@@ -156,8 +162,8 @@ can mount it. What usually helps:
 | `--csv PATH` | Add one QC row per node to this CSV. |
 | `-j, --jobs N` | Nodes copied at the same time. Default 4. |
 | `-d, --drive ID` | Copy only this node. Can be repeated. If it is missing, the run does not start. |
-| `-n, --dry-run` | Show the nodes, what is new and where it would go. Copies nothing and writes nothing to `out_path`. |
-| `--eject MODE` | After the QC: `auto` ejects every node whose copy is OK; `ask` lists them and asks first; `no` never ejects (default). |
+| `-n, --dry-run` | Show the nodes, what is new, where it would go, and the plan of the bench tasks. Changes nothing on the nodes and writes nothing to `out_path`. |
+| `--eject MODE` | At the end of the run: `auto` ejects every node whose copy is OK; `ask` lists them and asks first; `no` never ejects (default). |
 | `-e` | Same as `--eject auto`. |
 | `--volumes-root DIR` | Where drives are mounted. Default `/Volumes` (macOS); `/media/$USER`, `/run/media/$USER`, `/media`, `/mnt` (Linux). |
 | `--expect N` | Number of nodes connected. If a different number is found, the run does not start. |
@@ -167,6 +173,16 @@ can mount it. What usually helps:
 | `-i, --interactive` | Rescan by hand before starting: Enter = rescan, `s` = start, `q` = quit. |
 | `--checksum` | Compare file contents instead of size and modification time. Slower. |
 | `--legacy-layout` | v1 behaviour: full copy to `<serial>/` or `<serial>_YYYYmmdd_HHMMSS/`. |
+| `--no-progress` | No progress line while copying. |
+| `--no-copy` | Do not copy; only do the bench tasks given. |
+| `--check` | Settings of each node, with flags. Read-only. |
+| `--against FILE` | Also compare the nodes with this settings file. Implies `--check`. |
+| `--check-csv PATH` | Add one row per node to this CSV. |
+| `--archive` | Pack the latest finished harvest of each node into a checked `.tar.gz`. |
+| `--archive-dest DIR` | Where archives go. Default `out_path/_archives`. |
+| `--wipe` | Delete the data on nodes whose files are all in their latest harvest. |
+| `--program FILE` | Check FILE and write it to the nodes as `sct_par.xml`. |
+| `--yes` | Do not ask before `--wipe` or `--program` change the nodes. |
 | `-h, --help` | Help. |
 
 ## Config file
@@ -186,7 +202,16 @@ allow_missing=no
 checksum=no
 layout=dated
 #volumes_root=/Volumes
+progress=yes        # progress line while copying (only on a terminal)
+check=no            # --check on every run
+#against=/Volumes/LaCie/MINIS/next_survey.xml
+#check_csv=/Volumes/LaCie/MINIS/smart_solo_backup/bench_log.csv
+archive=no          # --archive on every run
+#archive_dest=/Volumes/Archive
 ```
+
+`wipe` and `program` cannot be set in the config file. Give them on the
+command line each time.
 
 `~` is expanded in paths. `yes`/`no` keys also accept `true`/`false` and
 `1`/`0`.
@@ -218,15 +243,71 @@ Two particular nodes, one at a time, comparing file contents:
 ./smartsolo_copy.sh -d 453021191 -d 453021636 -j 1 --checksum
 ```
 
+Copy, check the settings first, archive, then wipe the nodes that are fully
+harvested and program them for the next deployment. You see the plan and
+type `yes` before any node is changed:
+
+```bash
+./smartsolo_copy.sh --expect 12 --check --archive --wipe --program next_survey.xml --eject auto
+```
+
+Archive what is already in `out_path`, with no nodes connected:
+
+```bash
+./smartsolo_copy.sh --archive --no-copy
+```
+
 In another script, stopping if anything went wrong:
 
 ```bash
 ./smartsolo_copy.sh --expect 12 || { echo "check the output (exit $?)"; exit 1; }
 ```
 
+## Bench tasks
+
+The tasks of [smartsolo_bench.py](#bench-tasks-smartsolo_benchpy) are also
+options of the copy script. They follow the same rules; see that section for
+the details of each check. In one run the order is:
+
+1. find nodes,
+2. `--check`,
+3. copy and QC (skipped with `--no-copy`),
+4. `--archive`,
+5. `--wipe`,
+6. `--program`,
+7. eject.
+
+- `--check --no-copy` only shows the settings of the nodes. It changes
+  nothing (it still writes the run log).
+- `--archive`, `--wipe` and `--program` also work with `--no-copy`, using the
+  harvests already in `out_path`. A node is then wiped only if its latest
+  harvest still covers every file on it.
+- `--archive --no-copy` on its own needs no nodes: it packs the latest
+  harvest of every node in `out_path`, or of the ones given with `-d`.
+- Nodes with FAIL or SKIP in this run are not archived, wiped or programmed.
+- The settings files given with `--program` and `--against` are checked
+  before anything else. An invalid file stops the run (exit code 2).
+- `--wipe` and `--program` print one plan for both, then ask you to type
+  `yes`. `-n` shows the plan only. `--yes` skips the question. Without a
+  terminal and without `--yes`, no node is changed.
+- In a dry run that also copies, the wipe plan assumes the copy will be OK.
+- **Read-only nodes.** Nodes that the script mounted itself are read-only.
+  Before wiping or programming, such a node is unmounted and mounted again
+  read-write: `diskutil unmount` and `diskutil mount` on macOS, `udisksctl
+  unmount` and `udisksctl mount` on Linux. No `sudo` is needed. Nodes that are
+  already writable are left mounted as they are. A node that cannot be made
+  writable is reported as FAIL and not changed.
+- The old `sct_par.xml` is saved to `out_path/_sct_par_backups/` as
+  `<serial>_<run time>_sct_par.xml`. Archives go to `out_path/_archives/`
+  (or `--archive-dest`). An archive is read back by unpacking it into a
+  temporary folder next to it, so that disk needs room for one more copy of
+  the harvest for a moment.
+- After `--wipe` or `--program`, nodes that are OK are ejected as usual with
+  `--eject`. With `--no-copy`, every node without a failed task counts as OK.
+
 ## Ejecting
 
-Ejecting happens after the QC summary, and only for nodes whose status is
+Ejecting happens at the end of the run, and only for nodes whose status is
 OK. Nodes with FAIL or SKIP are always left mounted so you can check them.
 
 | Mode | What happens |
@@ -267,6 +348,17 @@ NODE        STATUS   FILES     NEW UNCHANGED    NEW_SIZE  FILE TYPES
 of that node that were found. `manifest` means nothing is new, so only the
 file list is written.
 
+While copying, a terminal also shows one progress line that is updated every
+second:
+
+```
+[#########-----------]  45%  8.3 GB of 18.3 GB  nodes 5/12  41.2 MB/s  ETA 4:02
+```
+
+It counts the data in the `.incomplete` folders. It is not written to the
+run log, and it is not shown when the output goes to a file or another
+program. `--no-progress` turns it off.
+
 ### QC status
 
 | Status | Meaning |
@@ -292,8 +384,8 @@ run_time,drive_id,source,destination,status,note,src_files,new_files,unchanged_f
 | Code | Meaning |
 |---|---|
 | 0 | All nodes OK (and ejected, if asked). |
-| 1 | Some nodes skipped, an eject failed, or started with `--allow-missing` while nodes were missing. |
-| 2 | At least one FAIL, or an error in the settings. |
+| 1 | Some nodes skipped, flagged by `--check` or refused by `--wipe`/`--program`, nothing confirmed, an eject failed, or started with `--allow-missing` while nodes were missing. |
+| 2 | At least one FAIL (copy, archive, wipe or program), all nodes refused, an invalid settings file, or an error in the options. |
 | 3 | Not started: nodes missing or not mounted, or none found. Nothing copied. |
 | 4 | Another run is writing to the same `out_path`. |
 
@@ -315,7 +407,9 @@ run_time,drive_id,source,destination,status,note,src_files,new_files,unchanged_f
 `smartsolo_bench.py` (v0.1) does the bench work between deployments. It is a
 single Python file that needs Python 3.8 or newer and nothing else (no
 ObsPy, no pandas), so it runs on the same field laptop as `smartsolo_copy.sh`.
-`smartsolo_copy.sh` stays read-only; everything that changes a node is here.
+The same tasks are options of `smartsolo_copy.sh` (`--check`, `--archive`,
+`--wipe`, `--program`; see [Bench tasks](#bench-tasks)), with the same rules.
+Use the Python tool for nodes given as paths, or when you do not copy.
 
 Nodes are given as paths (`/Volumes/453021191 ...`), or with
 `--volumes-root [DIR]` every folder named with a 9-digit serial is used

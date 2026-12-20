@@ -2,8 +2,9 @@
 """
 smartsolo_bench.py  v0.1  -  bench tasks for SmartSolo nodes between deployments
 
-Python standard library only (3.8+). Works next to smartsolo_copy.sh: the copy
-script harvests nodes read-only; this tool does the tasks that come after.
+Python standard library only (3.8+). The same tasks are options of
+smartsolo_copy.sh (--check, --archive, --wipe, --program), with the same rules;
+this tool is for nodes given as paths, or when nothing is copied.
 
   check    Read-only. Summarise the settings on each node (sct_par.xml,
            DigiSolo.LOG, device.ini) and flag problems: gains that differ

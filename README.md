@@ -14,6 +14,9 @@ With it you can:
   quality-controlled (QC): every copied file is checked against the original on the node, and each node
   gets a status of OK, FAIL or SKIP. This step is a bash script and needs no
   Python (see [Harvest](#harvest-copying-nodes-over-usb)).
+- **Do the bench tasks between deployments:** check the settings on each node,
+  archive a harvest, wipe nodes that are fully harvested, and program them
+  with a new settings file.
 - **Find where and when each node recorded,** from the GPS positions and times
   in the logs.
 - **Select nodes by area and time,** for example all nodes within 2 km of a
@@ -34,7 +37,7 @@ The guides in [`docs/`](docs/) explain the nodes and the toolbox in more depth:
 | [DLD format](docs/DLD_FORMAT.md) | The byte-level layout of the raw `.DLD` data files |
 | [Clean-room statement](docs/CLEAN_ROOM.md) | How the DLD reader was written without vendor software |
 | [Findings](docs/FINDINGS.md) | Everything learned from the DLD files while building the toolbox |
-| [Harvest README](harvest/README.md) | The harvest script and the bench tool (check, archive, wipe, program): folder layout, options, troubleshooting and exit codes |
+| [Harvest README](harvest/README.md) | The harvest script and its bench tasks (check, archive, wipe, program): folder layout, options, troubleshooting and exit codes |
 
 ## node_toolbox software modules
 
@@ -94,6 +97,7 @@ cd harvest
 cp smartsolo_copy.conf.example smartsolo_copy.conf     # once; set out_path
 ./smartsolo_copy.sh -n --expect 12                      # dry run: what is found, what is new
 ./smartsolo_copy.sh    --expect 12 --eject ask          # copy, then confirm before ejecting
+./smartsolo_copy.sh    --expect 12 --check --no-copy    # settings of each node only
 ```
 
 - **One dated folder per harvest:** `<out_path>/<serial>/<YYYYmmdd_HHMMSS>/`.
@@ -106,7 +110,8 @@ cp smartsolo_copy.conf.example smartsolo_copy.conf     # once; set out_path
   - Folders from older versions of the script are recognised as earlier
     harvests.
 - **Safe by design:**
-  - The nodes are only read, and nodes the script mounts are mounted read-only.
+  - The nodes are only read, and nodes the script mounts are mounted read-only,
+    unless you ask for `--wipe` or `--program` and confirm.
   - Each harvest is written to `<stamp>.incomplete/` and renamed only after
     every new file has been checked. Failed or interrupted copies stay
     `.incomplete` and are never treated as an earlier harvest.
@@ -130,9 +135,28 @@ the exit codes.
 
 ### Bench tasks between deployments
 
-[`harvest/smartsolo_bench.py`](harvest/smartsolo_bench.py) does the bench work
-after a harvest. It needs only Python 3.8+ (standard library), not the rest of
-the toolbox.
+The copy script also does the bench work between deployments. In one run the
+order is check, copy and QC, archive, wipe, program, eject:
+
+```bash
+./smartsolo_copy.sh --expect 12 --check --archive --wipe --program next_survey.xml --eject auto
+```
+
+- `--check` shows the settings of each node and flags gains that differ from
+  the log, channels with different gains, and nodes that differ from the rest
+  (or from `--against FILE`).
+- `--archive` packs the latest harvest of each node into a `.tar.gz` with
+  SHA-256 checksums, and reads it back.
+- `--wipe` deletes the data on a node only if every file on it is in the
+  node's latest verified harvest.
+- `--program FILE` checks the settings file, refuses nodes of another device
+  type, backs up the old `sct_par.xml` and reads the new one back.
+
+`--wipe` and `--program` show a plan and change nothing until you type `yes`.
+See [harvest/README.md](harvest/README.md#bench-tasks).
+
+The same tasks are in [`harvest/smartsolo_bench.py`](harvest/smartsolo_bench.py),
+which needs only Python 3.8+ (standard library), for nodes given as paths:
 
 ```bash
 python3 harvest/smartsolo_bench.py check   --volumes-root                       # settings on every node (read-only)
@@ -141,10 +165,7 @@ python3 harvest/smartsolo_bench.py wipe    --volumes-root -o /backup -n         
 python3 harvest/smartsolo_bench.py program next_survey.xml --volumes-root -n    # check a settings file against the nodes
 ```
 
-`wipe` only deletes data on a node if every file on it is in the node's latest
-verified harvest, and `program` refuses nodes of another device type and backs
-up the old settings file. Both ask before changing anything. See
-[harvest/README.md](harvest/README.md#bench-tasks-smartsolo_benchpy).
+See [harvest/README.md](harvest/README.md#bench-tasks-smartsolo_benchpy).
 
 ## Notebooks
 
@@ -184,10 +205,12 @@ instrument_responses/ suggested responses as StationXML + response.yaml (auspass
 data/break_test/     6 nodes, raw DLD + logs + pulse tests (Git LFS), a Land Cruiser braking
 data/nodes/          logs (and one node folder) from two nodes in Dronning Maud Land
 data/timing_example/ two 3-min DLD excerpts showing the 2-s label jump (Git LFS)
-harvest/             smartsolo_copy.sh (bash): copy nodes over USB into dated harvest folders, with QC; README, example config
+harvest/             smartsolo_copy.sh (bash): copy nodes over USB into dated harvest folders, with QC and
+                     bench tasks (check, archive, wipe, program); smartsolo_bench.py (same tasks, Python);
+                     README, example config
 scripts/             synthetic MiniSEED/SEG-Y test data
 tests/               pytest tests and fixtures
-paper/               figures for the software report
+paper/               figure script and figures for the software report
 ```
 
 ## Independence and trademarks

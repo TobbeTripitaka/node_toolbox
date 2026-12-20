@@ -1,4 +1,4 @@
-# smartsolo_copy.conf - settings for smartsolo_copy.sh v2.1
+# smartsolo_copy.conf - settings for smartsolo_copy.sh v2.2
 #
 # Copy this file to smartsolo_copy.conf in the folder you run the script from:
 #   cp smartsolo_copy.conf.example smartsolo_copy.conf
@@ -42,3 +42,19 @@ layout=dated
 # Where drives are mounted. Leave out for the default:
 # /Volumes on macOS; /media/$USER, /run/media/$USER, /media, /mnt on Linux.
 #volumes_root=/Volumes
+
+# Progress line while copying (only shown on a terminal, never in the run log): yes / no
+progress=yes
+
+# Bench tasks. wipe and program cannot be set here; give --wipe / --program on the
+# command line each time.
+# Show the settings of each node before copying: yes / no
+check=no
+# Compare the nodes with this settings file (sets check=yes).
+#against=/Volumes/LaCie/MINIS/next_survey.xml
+# Append one row per node to this CSV when checking.
+#check_csv=/Volumes/LaCie/MINIS/smart_solo_backup/bench_log.csv
+# Pack the latest harvest of each node into <serial>_<stamp>.tar.gz after the copy: yes / no
+archive=no
+# Where archives go. Default: <out_path>/_archives
+#archive_dest=/Volumes/Archive
