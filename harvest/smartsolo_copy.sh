@@ -521,6 +521,7 @@ EOF
                 [ "$(size_mtime "$p/$rel" | cut -d' ' -f1)" = "${sm% *}" ] && cmp -s "$f" "$p/$rel" && { found="$p"; break; }
             else
                 [ "$(size_mtime "$p/$rel")" = "$sm" ] && { found="$p"; break; }
+                [ "$(size_mtime "$p/$rel" | cut -d' ' -f1)" = "${sm% *}" ] && cmp -s "$f" "$p/$rel" && { found="$p"; break; }
             fi
         done
         if [ -n "$found" ]; then

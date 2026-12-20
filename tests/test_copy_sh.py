@@ -79,6 +79,16 @@ def test_copy_archive_and_verify(vol, tmp_path):
     assert "exists" in txt
 
 
+def test_time_shift_not_copied_again(vol, tmp_path):
+    out = tmp_path / "out"
+    assert run(vol, out)[0] == 0
+    for f in (vol / "453004362").iterdir():
+        st = f.stat()
+        os.utime(f, (st.st_atime, st.st_mtime + 3600))
+    rc, txt = run(vol, out)
+    assert rc == 0 and "453004362  (0 new of" in txt
+
+
 def test_wipe_refuses_new_file_then_wipes(vol, tmp_path):
     out = tmp_path / "out"
     assert run(vol, out)[0] == 0
