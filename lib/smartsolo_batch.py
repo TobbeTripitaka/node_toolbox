@@ -325,6 +325,15 @@ def run_batch(inputs, config=None, workers=None, dry_run: bool = False, verbose:
     mapping = sw.load_mapping(cfg["metadata"]["mapping"]) if cfg["metadata"]["mapping"] else None
 
     sel = _deployments(inputs, cfg)
+    seen = []
+    for _, dep in sel.iterrows():
+        sid = sw.seed_codes(dep["serial"], dep["start"], mapping, default_network=cfg["metadata"]["network"],
+                            default_location=cfg["metadata"]["location"])[:3]
+        for s, ser, a, b in seen:
+            if s == sid and ser != str(dep["serial"]) and a <= dep["end"] and dep["start"] <= b:
+                raise ValueError(f"{ser} and {dep['serial']} would both be {'.'.join(sid)}: "
+                                 "give them different stations in a mapping table")
+        seen.append((sid, str(dep["serial"]), dep["start"], dep["end"]))
     index = sw.index_waveforms(inputs, mapping=mapping)
     rows, by_station = [], {}
     for _, dep in sel.iterrows():

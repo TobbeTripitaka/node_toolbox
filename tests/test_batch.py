@@ -122,6 +122,16 @@ def test_mseed_with_blank_records(tmp_path):
     assert sw.read_mseed_robust(f)[0].stats.npts == 5000
 
 
+def test_batch_refuses_shared_seed_id(tmp_path):
+    import smartsolo_batch as sb
+    _need(next((BREAK / "453010077").glob("*/seis000Z.DLD"), EXCERPT))
+    m = tmp_path / "mapping.csv"
+    m.write_text("serial,network,station\n453010077,XX,SAME\n453010167,XX,SAME\n")
+    cfg = {"output": {"root": str(tmp_path / "sds")}, "metadata": {"mapping": str(m)}, "batch": {"workers": 1}}
+    with pytest.raises(ValueError, match="XX.SAME"):
+        sb.run_batch([BREAK / "453010077", BREAK / "453010167"], cfg, verbose=False)
+
+
 def test_batch_sds_idempotent_and_redo(tmp_path):
     import smartsolo_batch as sb
     from obspy import read
