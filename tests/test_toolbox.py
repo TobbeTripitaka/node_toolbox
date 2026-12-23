@@ -93,6 +93,18 @@ def test_time_window_clipping(moved_log):
     assert loc.select_deployments(deps, start="2025-01-15", end="2025-01-16").empty
 
 
+def test_repeated_harvests_of_one_log(tmp_path):
+    full = (NODES / "453022522" / "DigiSolo.LOG").read_bytes()
+    part = full[:full.index(b"\n[", len(full) * 6 // 10) + 1]
+    for stamp, data in (("20250101", part), ("20250201", full)):
+        (tmp_path / "453022522" / stamp).mkdir(parents=True)
+        (tmp_path / "453022522" / stamp / "DigiSolo.LOG").write_bytes(data)
+    one = loc.build_deployments(NODES / "453022522")
+    both = loc.build_deployments(tmp_path)
+    assert list(both["end"]) == list(one["end"])
+    assert len(sl.read_logs(tmp_path)) == len(sl.read_logs(NODES / "453022522"))
+
+
 def test_extraction_with_synthetic_data(tmp_path):
     pytest.importorskip("obspy")
     import smartsolo_waveforms as wf

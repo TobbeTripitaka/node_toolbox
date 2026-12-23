@@ -296,7 +296,7 @@ def build_deployments(logs, n_stable: int = 5, stable_tol_m: float = 10.0,
         return gpd.GeoDataFrame(deps, geometry=[], crs=WGS84)
 
     # the same log copied twice to the drive -> same serial/session/start
-    deps = deps.drop_duplicates(subset=["serial", "session", "start"]).copy()
+    deps = deps.sort_values("end").drop_duplicates(subset=["serial", "session", "start"], keep="last").copy()
     deps["duration"] = deps["end"] - deps["start"]
     deps = deps[deps["duration"] >= pd.Timedelta(min_duration)]
     if not keep_unlocated:
