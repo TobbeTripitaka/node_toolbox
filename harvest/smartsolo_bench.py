@@ -19,8 +19,8 @@ this tool is for nodes given as paths, or when nothing is copied.
   wipe     Delete the data on nodes, keeping device.ini and the settings
            files. A node is only wiped if every file on it is in the latest
            verified harvest in --out (same size and modification time, and a
-           stored copy of the same size). With --checksum the contents are
-           compared instead.
+           stored copy with the same content). With --checksum size and time
+           are not compared.
 
 Nodes are given as paths (mount points or folders), or found under
 --volumes-root as folders named with a 9-digit serial. Mounting and ejecting
@@ -686,11 +686,10 @@ def wipe_plan(node: Node, out: Path, checksum: bool, keep=WIPE_KEEP):
         copy = stored_copy(out, r, rel)
         if not copy.is_file() or copy.stat().st_size != st.st_size:
             problems.append(f"{rel}: no stored copy of the same size")
-        elif checksum:
-            if not same_content(f, copy):
-                problems.append(f"{rel}: content differs from stored copy")
-        elif st.st_size != r["size"] or int(st.st_mtime) != r["mtime"]:
+        elif not checksum and (st.st_size != r["size"] or int(st.st_mtime) != r["mtime"]):
             problems.append(f"{rel}: size or time changed since harvest (try --checksum)")
+        elif not same_content(f, copy):
+            problems.append(f"{rel}: content differs from stored copy")
     return targets, sum(f.stat().st_size for f in targets), problems
 
 
