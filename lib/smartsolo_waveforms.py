@@ -808,9 +808,8 @@ def extract_region(log_root, waveform_root, mapping=None, point=None, radius_km=
                            out_dir=out_dir / ("segy" if out_format.upper() == "SEGY" else "mseed"),
                            chunk=chunk, return_stream=return_stream,
                            invert_polarity=invert_polarity, out_format=out_format)
-    flipped = bool(st[0].stats.polarity_inverted) if len(st) else invert_polarity is not False
     inv = build_inventory(sel, mapping=mapping, stream=st if return_stream and len(st) else None,
-                          response=response, polarity_inverted=flipped)
+                          response=response, polarity_inverted=invert_polarity)
     inv.write(str(out_dir / "stations.xml"), format="STATIONXML")
     return sel, st, inv
 
@@ -843,8 +842,7 @@ def convert_dld(dld_root, out_dir="output", mapping=None, out_format="MSEED", ch
                            out_dir=out_dir / out_format.lower(), chunk=chunk,
                            return_stream=False, invert_polarity=invert_polarity,
                            out_format=out_format, tag_marks=tag_marks)
-    flipped = invert_polarity is not False
-    inv = build_inventory(sel, mapping=mapping, response=response, polarity_inverted=flipped)
+    inv = build_inventory(sel, mapping=mapping, response=response, polarity_inverted=invert_polarity)
     inv.write(str(out_dir / "stations.xml"), format="STATIONXML")
     loc.export_stations(sel, out_dir / "stations.csv")
     return sel, inv, st.written_files

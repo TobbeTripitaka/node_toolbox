@@ -280,6 +280,18 @@ def test_dld_pipeline_mseed_and_segy(tmp_path):
     assert inv[0][0][0].response.instrument_sensitivity.value == pytest.approx(255455695.9, rel=1e-3)
 
 
+def test_convert_dld_bd3c_not_inverted_in_metadata(tmp_path):
+    import shutil
+    import smartsolo_waveforms as wf
+    _dld("453004362", "seis000Z")
+    node = tmp_path / "453004362"
+    shutil.copytree(next((BT / "453004362").glob("2023*")), node)
+    log = node / "DigiSolo.LOG"
+    log.write_bytes(log.read_bytes().replace(b"IGU-16HR 3C 5Hz", b"BD3C-5"))
+    sel, inv, _ = wf.convert_dld(node, out_dir=tmp_path / "out", log_root=node, chunk="1h")
+    assert [c.dip for c in inv[0][0].channels if c.code.endswith("Z")] == [90]
+
+
 def test_pulse_rate_is_fixed_1000():
     """PULSE_*.WAV is 1000 sps even when the node records at 500 sps."""
     pytest.importorskip("scipy")
