@@ -35,10 +35,12 @@ Tobias Stål 2023-2026
 
 from __future__ import annotations
 
+import functools
 import glob
 import os
 import re
 from collections import OrderedDict
+from datetime import datetime
 from pathlib import Path
 from typing import Iterable, Union
 
@@ -84,6 +86,7 @@ STRING_FIELDS = {
 # --------------------------------------------------------------------------- #
 # Low level parsing
 # --------------------------------------------------------------------------- #
+@functools.lru_cache(maxsize=None)
 def _snake(name: str) -> str:
     """'Latest Fix UTC Time' -> 'latest_fix_utc_time', 'Ch1 RMS Noise' -> 'ch1_rms_noise'."""
     name = _ALIASES.get(name.strip(), name)
@@ -163,7 +166,7 @@ def _convert_value(value: str, key: str = ""):
     if key in STRING_FIELDS:
         return value
     if _DATETIME_RE.match(value):
-        return pd.Timestamp(pd.to_datetime(value, format=_DT_FORMAT), tz="UTC")
+        return pd.Timestamp(datetime.strptime(value, _DT_FORMAT), tz="UTC")
     if _NUMBER_RE.match(value):
         return float(value)
     if value.startswith('"'):
