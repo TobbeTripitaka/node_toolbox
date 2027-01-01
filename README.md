@@ -88,6 +88,22 @@ A whole drive of DLD files to MiniSEED and StationXML in one call:
 `wf.convert_dld("/media/drive", out_dir="out", log_root="/media/drive")`.
 A whole harvest to an SDS archive: `python lib/smartsolo_batch.py settings.yaml /media/harvest_01`.
 
+
+## Using conda 
+
+Example install using `conda`
+
+```git clone https://github.com/TobbeTripitaka/node_toolbox.git
+cd node_toolbox
+git lfs install && git lfs pull
+conda create -n your_env_name
+conda activate your_env_name
+pip install -r requirements.txt
+pytest -q tests
+conda env config vars set PYTHONPATH=$PWD:$PWD/data/:$PWD/docs/:$PWD/examples/:$PWD/harvest/:$PWD/instrument_responses/:$PWD/lib/:$PWD/notebooks/:$PWD/paper/:$PWD/scripts/:$PWD/tests/$
+```
+
+
 ## Harvest: copying nodes over USB
 
 [`harvest/smartsolo_copy.sh`](harvest/smartsolo_copy.sh) copies the data from SmartSolo nodes connected over USB into a backup folder and prints a QC summary. It is plain bash, runs on macOS (including the default bash 3.2) and Linux, and needs neither Python nor `sudo`. The rest of the toolbox reads its output directly.
