@@ -956,10 +956,10 @@ wipe_plan() {  # $1 = serial, $2 = mount point, $3 = planned copy (0/1)
         copy="$OUT_ABS/$stored/$rel"
         if [ ! -f "$copy" ] || [ "$(size_mtime "$copy" | cut -d' ' -f1)" != "$s" ]; then
             echo "$rel: no stored copy of the same size"
-        elif [ "$CHECKSUM" -eq 1 ]; then
-            cmp -s "$src/$rel" "$copy" || echo "$rel: content differs from stored copy"
-        elif [ "$s" != "$ms" ] || [ "$m" != "$mm" ]; then
+        elif [ "$CHECKSUM" -ne 1 ] && { [ "$s" != "$ms" ] || [ "$m" != "$mm" ]; }; then
             echo "$rel: size or time changed since harvest (try --checksum)"
+        elif ! cmp -s "$src/$rel" "$copy"; then
+            echo "$rel: content differs from stored copy"
         fi
     done >> "$BENCH/$id.wipe_problems"
 }

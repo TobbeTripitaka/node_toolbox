@@ -109,6 +109,19 @@ def test_wipe_checksum_and_dry_run(vol, tmp_path):
     assert (vol / "453004362" / "DigiSolo.LOG").exists()         # dry run: nothing deleted
 
 
+def test_wipe_compares_content(vol, tmp_path):
+    out = tmp_path / "out"
+    assert run(vol, out)[0] == 0
+    f = vol / "453022522" / "PULSE_X.WAV"
+    st = f.stat()
+    data = bytearray(f.read_bytes()); data[100] ^= 1
+    f.write_bytes(bytes(data)); os.utime(f, (st.st_atime, st.st_mtime))
+    rc, txt = run(vol, out, "--no-copy", "--wipe", "--yes")
+    assert "PULSE_X.WAV: content differs from stored copy" in txt and f.exists()
+    _, _, problems = sb.wipe_plan(sb.Node(vol / "453022522"), out, checksum=False)
+    assert "PULSE_X.WAV: content differs from stored copy" in problems
+
+
 def test_program_backup_and_refusals(vol, tmp_path):
     out = tmp_path / "out"
     new = tmp_path / "new.xml"
